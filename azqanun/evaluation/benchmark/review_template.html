@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AzLegal-Bench review</title>
+<meta name="claude:search" content="A review tool for an Azerbaijani legal question-answering benchmark. Each item shows a question, the expected answer, cited clause numbers and the text chunks the model sees, with the correct chunks marked and cited clauses highlighted. Reviewers mark items OK or problem, add notes, filter by type and copy their review as JSON. Also called an annotation viewer or dataset inspector.">
+<style>
+/* VOICE: calm working tool, like a marked-up legal printout
+   IDEA: a reviewer's desk: question card on top, source pages below with highlighter marks
+   PICTURE: the context chunks themselves, gold ones edged in teal, cited clauses highlighted
+   COLOUR and TYPE: white paper, ink, deep teal #0b5d63 accent, amber highlighter; Inter + Source Serif 4 for legal text
+   LAYOUT: left item list, right review pane; stacks under 800px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#15181c,#e6e9ec);--mute:light-dark(#5d6670,#9aa4ad);--rule:light-dark(#e2e6ea,#263036);--acc:light-dark(#0b5d63,#5cc3bf);--wash:light-dark(#f3f6f6,#161e21);--hl:light-dark(#fde68a,#6b5410);--bad:light-dark(#b42318,#ff8a7a);--ok:light-dark(#15803d,#6ee7a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:wght@400;600&display=swap">
+</head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:14px max(3vw,14px);border-bottom:1px solid var(--rule)}
+header h1{font-size:18px;margin:0 auto 0 0}
+.stat{font-size:13px;color:var(--mute)}
+.btn{border:1px solid var(--rule);background:var(--wash);border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--acc)} .btn:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select,input[type=search]{border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:8px 10px;min-height:40px;font-size:16px}
+</style>
+<header>
+  <h1>AzLegal-Bench review</h1>
+  <span class="stat" id="stat"></span>
+  <label class="btn" for="file">JSONL yükle</label><input id="file" type="file" accept=".jsonl,.json" hidden>
+  <button class="btn" id="copy">Review'u kopyala (JSON)</button>
+</header>
+<style>
+main{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);min-height:calc(100vh - 70px)}
+aside{border-right:1px solid var(--rule);display:flex;flex-direction:column;max-height:calc(100vh - 70px);position:sticky;top:0}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border-bottom:1px solid var(--rule)}
+.filters input{grid-column:1/-1}
+#list{overflow-y:auto;flex:1}
+.it{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);background:none;padding:10px 12px;cursor:pointer;min-height:44px}
+.it:hover{background:var(--wash)} .it.on{background:var(--wash);box-shadow:inset 3px 0 0 var(--acc)}
+.it small{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:12px;margin-bottom:2px}
+.it span.q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--rule);flex:none}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.tag{font-size:12px;padding:1px 7px;border-radius:99px;border:1px solid var(--rule)}
+.t-single{color:#2563eb}.t-numeric{color:#b45309}.t-multi{color:#7c3aed}.t-unanswerable{color:var(--bad)}
+@media(max-width:800px){main{grid-template-columns:1fr}aside{position:static;max-height:300px;border-right:0;border-bottom:1px solid var(--rule)}}
+</style>
+<main>
+<aside>
+  <div class="filters">
+    <select id="fType" aria-label="Tip"><option value="">Bütün tipler</option><option>single</option><option>numeric</option><option>multi</option><option>unanswerable</option></select>
+    <select id="fStatus" aria-label="Durum"><option value="">Bütün durumlar</option><option value="none">Bakılmadı</option><option value="ok">OK</option><option value="bad">Sorunlu</option></select>
+    <input id="fText" type="search" placeholder="Soruda ara…" aria-label="Ara">
+  </div>
+  <div id="list"></div>
+</aside>
+<style>
+#pane{padding:clamp(16px,3vw,32px) max(3vw,16px) 80px;max-width:980px}
+.qhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:13px;margin-bottom:8px}
+#pane h2{font:600 clamp(20px,2.4vw,26px)/1.25 "Source Serif 4",Georgia,serif;margin:0 0 16px;text-wrap:balance}
+.gold{border:1px solid var(--rule);border-radius:8px;padding:14px 16px;background:var(--wash);margin-bottom:16px}
+.gold dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0}
+.gold dt{color:var(--mute);font-size:13px}.gold dd{margin:0}
+.kf{display:inline-block;background:var(--hl);border-radius:4px;padding:0 6px;margin:0 4px 4px 0;font-size:14px}
+.review{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:0 0 22px}
+.review textarea{flex:1 1 280px;min-height:44px;border:1px solid var(--rule);border-radius:6px;padding:8px 10px;background:var(--bg);font-size:16px}
+.btn.okb.on{background:var(--ok);color:#fff;border-color:var(--ok)}.btn.badb.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.nav{display:flex;gap:8px;margin-left:auto}
+h3{font-size:14px;color:var(--mute);font-weight:600;margin:0 0 10px}
+.chunk{border:1px solid var(--rule);border-left:4px solid var(--rule);border-radius:6px;margin-bottom:12px}
+.chunk.isgold{border-left-color:var(--acc)}
+.chunk header{border:0;padding:8px 12px;font-size:13px;color:var(--mute);gap:8px}
+.chunk header b{color:var(--ink)}
+.chunk .lab{margin-left:auto;font-weight:600}.isgold .lab{color:var(--acc)}
+.chunk pre{margin:0;padding:4px 14px 14px;white-space:pre-wrap;font:15px/1.6 "Source Serif 4",Georgia,serif;overflow-wrap:anywhere}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
+.empty{color:var(--mute);padding:40px 0}
+.hint{font-size:12px;color:var(--mute);margin-top:30px}
+</style>
+<section id="pane"><p class="empty">Soldan bir soru seç.</p></section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const KEY='azlegal-review-v1';
+let items=[], idx=0, rev={};
+try{rev=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){rev={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rev))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+function parse(text){return text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>JSON.parse(l))}
+function load(arr){items=arr;idx=0;render()}
+function filtered(){
+  const t=$('fType').value,s=$('fStatus').value,q=$('fText').value.toLowerCase();
+  return items.map((it,i)=>({it,i})).filter(({it})=>{
+    const st=rev[it.id]?.status||'none';
+    return (!t||it.meta.type===t)&&(!s||st===s)&&(!q||it.question.toLowerCase().includes(q));
+  });
+}
+function renderList(){
+  const f=filtered();
+  $('list').innerHTML=f.map(({it,i})=>{const st=rev[it.id]?.status||'';return `<button class="it ${i===idx?'on':''}" data-i="${i}"><small><span class="dot ${st}"></span>${esc(it.id)}<span class="tag t-${esc(it.meta.type)}">${esc(it.meta.type)}</span></small><span class="q">${esc(it.question)}</span></button>`}).join('')||'<p class="empty" style="padding:16px">Eşleşen soru yok.</p>';
+  const n=items.length,ok=items.filter(x=>rev[x.id]?.status==='ok').length,bad=items.filter(x=>rev[x.id]?.status==='bad').length;
+  $('stat').textContent=`${n} soru · ${ok} OK · ${bad} sorunlu · ${n-ok-bad} bakılmadı`;
+}
+function highlight(text,cited,facts){
+  let h=esc(text);
+  const terms=[...cited.map(c=>({t:c,bend:true})),...facts.map(f=>({t:f,bend:false}))].sort((a,b)=>b.t.length-a.t.length);
+  for(const {t,bend} of terms){
+    const e=esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const re=bend?new RegExp(`(^|\\n|\\()(${e})(?=[.\\s)])`,'g'):new RegExp(`(?<![\\p{L}\\d.])(${e})(?!\\d)`,'giu');
+    h=bend?h.replace(re,'$1<mark>$2</mark>'):h.replace(re,'<mark>$1</mark>');
+  }
+  return h;
+}
+function renderPane(){
+  const it=items[idx]; if(!it){$('pane').innerHTML='<p class="empty">Veri yok. JSONL yükle.</p>';return}
+  const g=it.gold, r=rev[it.id]||{}, goldIds=new Set(it.meta.gold_chunks||[]);
+  const ctx=it.context.map(c=>{const isg=goldIds.has(c.chunk_id);return `<article class="chunk ${isg?'isgold':''}"><header><b>${esc(c.chunk_id)}</b><span class="lab">${isg?'✓ Doğru cevabın olduğu chunk':'Çeldirici'}</span></header><pre>${isg?highlight(c.text,g.cited,g.key_facts||[]):esc(c.text)}</pre></article>`}).join('');
+  $('pane').innerHTML=`
+    <div class="qhead"><span>${esc(it.id)}</span><span class="tag t-${esc(it.meta.type)}">${esc(it.meta.type)}</span><span>Fəsil ${esc(it.meta.chapter)} · ${esc(it.meta.window_id)} · ${it.context.length} chunk</span>
+      <span class="nav"><button class="btn" id="prev" aria-label="Önceki">← Önceki</button><button class="btn" id="next" aria-label="Sonraki">Sonraki →</button></span></div>
+    <h2>${esc(it.question)}</h2>
+    <div class="gold"><dl>
+      <dt>Cevaplanabilir</dt><dd>${g.answerable?'Bəli':'<b style="color:var(--bad)">Xeyr</b>, doğru chunk bilerek çıkarıldı'}</dd>
+      <dt>Beklenen cevap</dt><dd>${esc(g.reference_answer)}</dd>
+      <dt>İstinad</dt><dd>${g.cited.length?g.cited.map(c=>`<span class="kf">${esc(c)}</span>`).join(''):'—'}</dd>
+      ${g.key_facts?.length?`<dt>Key facts</dt><dd>${g.key_facts.map(k=>`<span class="kf">${esc(k)}</span>`).join('')}</dd>`:''}
+    </dl></div>
+    <div class="review">
+      <button class="btn okb ${r.status==='ok'?'on':''}" id="ok">✓ OK</button>
+      <button class="btn badb ${r.status==='bad'?'on':''}" id="bad">✗ Sorunlu</button>
+      <textarea id="note" placeholder="Not (ör. yanlış cevap, türkcə söz, sual təbii deyil)">${esc(r.note||'')}</textarea>
+    </div>
+    <h3>Modelin gördüğü kontekst (sıra karışık)</h3>${ctx}
+    <p class="hint">Kısayollar: J / K sonraki / önceki · O = OK · X = sorunlu. İşaretler bu tarayıcıda saklanır; paylaşmak için "Review'u kopyala".</p>`;
+  $('prev').onclick=()=>go(-1); $('next').onclick=()=>go(1);
+  $('ok').onclick=()=>mark('ok'); $('bad').onclick=()=>mark('bad');
+  $('note').oninput=e=>{rev[it.id]={...(rev[it.id]||{}),note:e.target.value};save()};
+}
+function mark(s){const id=items[idx].id;const cur=rev[id]?.status;rev[id]={...(rev[id]||{}),status:cur===s?undefined:s};save();render()}
+function go(d){const f=filtered().map(x=>x.i);if(!f.length)return;let p=f.indexOf(idx);p=p<0?0:Math.min(f.length-1,Math.max(0,p+d));idx=f[p];render();$('pane').scrollIntoView({block:'start'})}
+function render(){renderList();renderPane()}
+$('list').addEventListener('click',e=>{const b=e.target.closest('.it');if(b){idx=+b.dataset.i;render()}});
+['fType','fStatus','fText'].forEach(id=>$(id).addEventListener('input',renderList));
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{load(parse(await f.text()))}catch(err){$('pane').innerHTML=`<p class="empty">Dosya okunamadı: ${esc(err.message)}</p>`}});
+$('copy').addEventListener('click',async()=>{const out=items.filter(x=>rev[x.id]?.status||rev[x.id]?.note).map(x=>({id:x.id,question:x.question,...rev[x.id]}));try{await navigator.clipboard.writeText(JSON.stringify(out,null,1));$('copy').textContent='Kopyalandı ✓'}catch(e){$('copy').textContent='Kopyalanamadı'}setTimeout(()=>$('copy').textContent="Review'u kopyala (JSON)",1800)});
+document.addEventListener('keydown',e=>{if(e.target.matches('textarea,input,select'))return;if(e.key==='j')go(1);if(e.key==='k')go(-1);if(e.key==='o')mark('ok');if(e.key==='x')mark('bad')});
+try{load(parse(document.getElementById('data').textContent))}catch(e){load([])}
+}
+</script>
+</body></html>

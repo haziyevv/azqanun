@@ -1,0 +1,21 @@
+__pycache__/
+.venv/
+*.pyc
+.env
+outputs/
+checkpoints/
+.claude/settings.local.json
+*.egg-info/
+
+# datasets, caches and run outputs stay local (never pushed)
+*.jsonl
+
+# personal Claude Code tooling and notes, not part of the project
+.project-memory.json
+.memory-events.jsonl
+.agents/
+.claude/
+skills-lock.json
+
+# source documents stay local (never pushed)
+data/raw/

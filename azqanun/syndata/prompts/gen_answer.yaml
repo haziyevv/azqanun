@@ -1,0 +1,25 @@
+# Reference-answer writer for training data (azqanun.syndata.answers). Variables: PASSAGES, QUESTION, TYPE.
+gen_answer: |
+  Answer a question about the Tax Code of the Republic of Azerbaijan (Vergi Məcəlləsi) using only
+  the passages below. Do not use anything you know from elsewhere.
+
+  {{ PASSAGES }}
+
+  Question ({{ TYPE }}):
+  {{ QUESTION }}
+
+  Write in correct Azerbaijani (Latin script), with no Turkish or English words.
+  - "reasoning": explain step by step how the passages lead to the answer. Name each provision you
+    rely on by its number as it appears in the passages (for example "19.1-ci bəndinə görə").
+  - "cited": the numbers of those provisions exactly as they appear at the start of a line in the
+    passages (for example "19.1" or "150.1.4"). At least one.
+  - "answer":
+    {%- if TYPE == "yes_no" %} "Bəli" or "Xeyr", nothing else.
+    {%- elif TYPE == "multiple_choice" %} the letter of the correct option (A, B, C or D), nothing else.
+    {%- else %} one to three sentences that answer the question directly and state the exact amounts,
+    rates and deadlines the passages give.{% endif %}
+  - "answerable": false if the passages do not contain what is needed to answer (then the other
+    fields may be empty), otherwise true.
+
+  Reply with one JSON object and nothing else:
+  {"answerable": true, "reasoning": "...", "cited": ["..."], "answer": "..."}

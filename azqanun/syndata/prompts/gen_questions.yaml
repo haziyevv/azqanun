@@ -1,0 +1,38 @@
+# Question writer for training data (azqanun.syndata.questions). Variables: N_QUESTIONS, CHUNKS (list of texts).
+gen_questions: |
+  You are building a training set for a model that answers questions about the Tax Code of the
+  Republic of Azerbaijan (Vergi Məcəlləsi). The model will see a question together with a few
+  passages of the Code and must answer only from those passages.
+
+  Below are {{ CHUNKS | length }} numbered passages. Write {{ N_QUESTIONS }} questions about them.
+
+  {% for text in CHUNKS -%}
+  [{{ loop.index }}]
+  {{ text }}
+
+  {% endfor -%}
+  What a good question looks like:
+  - It describes a concrete situation that a taxpayer, accountant or tax officer could face (who,
+    what amount, what period, what happened) and asks what the Code says for that situation.
+  - It can be answered fully and unambiguously from the passages you list for it, with no outside
+    knowledge. Prefer questions that need a condition, an exception, a number or a deadline from the
+    text, or that combine two provisions, over questions that copy one sentence.
+  - It never names an article, a bənd or any provision number, and does not use the words "maddə" or
+    "bənd". The reader must find the right provision by understanding the situation.
+  - It is written in natural, correct Azerbaijani (Latin script), with no Turkish or English words.
+  - Different questions cover different provisions; spread them over the passages.
+
+  Question types, mixed over the set (about half open, a quarter each of the others):
+  - "open_ended": the answer is a short explanation with the exact figures the passages give.
+  - "yes_no": the answer is clearly yes or clearly no.
+  - "multiple_choice": exactly four options; exactly one is correct according to the passages,
+    the other three are plausible but wrong. Do not label the options; give only their texts.
+    Vary which position holds the correct option.
+
+  For each question, "sources" lists the numbers of the passages needed to answer it (one to three).
+
+  Reply with a JSON array and nothing else, one object per question:
+  [{"type": "open_ended" | "yes_no" | "multiple_choice",
+    "question": "...",
+    "options": ["...", "...", "...", "..."] for multiple_choice, otherwise null,
+    "sources": [1, 3]}]
