@@ -3,7 +3,7 @@ import json
 import re
 
 from azqanun.common.language import language_leak
-from azqanun.common.llm import strip_thinking
+from azqanun.common.llm_client import strip_thinking
 
 REQUIRED_KEYS = {"answerable": bool, "cited": list, "answer": str}
 

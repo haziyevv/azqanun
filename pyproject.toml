@@ -12,10 +12,12 @@ dependencies = [
     "openai>=1.40",
     "pyyaml>=6.0",
     "jinja2>=3.1",
+    "bm25s>=0.2",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest", "pyflakes"]
+rag = ["sentence-transformers>=3"]   # dense retrieval and reranking (rag/dense.py, rag/rerank.py); pulls in torch
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

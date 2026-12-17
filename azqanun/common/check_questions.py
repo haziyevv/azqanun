@@ -9,7 +9,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from azqanun.common.questions import validate_question
+from azqanun.common.questions import duplicate_qids, validate_question
 from azqanun.common.io import load_jsonl
 
 
@@ -22,10 +22,14 @@ def main(argv=None):
     chunks = {c["chunk_id"]: c for c in load_jsonl(clean / "chunks.jsonl")}
     windows = {w["window_id"]: w for w in load_jsonl(clean / "windows.jsonl")}
 
+    questions = load_jsonl(args.questions)
     by_window = defaultdict(list)
-    for q in load_jsonl(args.questions):
+    for q in questions:
         by_window[q["window_id"]].append(q)
     n_errors = 0
+    for qid in duplicate_qids(questions):
+        print(f"ERROR duplicate qid {qid}")
+        n_errors += 1
     for wid, qs in sorted(by_window.items()):
         types = Counter(q["type"] for q in qs)
         yes_no = Counter(q["label"] for q in qs if q["type"] == "yes_no")

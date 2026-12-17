@@ -1,4 +1,5 @@
-"""Questions -> 5-chunk items, shared by the benchmark (evaluation/benchmark/build.py) and the training data (syndata/build.py).
+"""Context builder: questions -> items with a 5-chunk context.
+Shared by the benchmark (evaluation/benchmark/build.py) and the training data (syndata/build.py).
 
 Every item has exactly CONTEXT_SIZE chunks, shuffled.
 Answerable: gold chunks + distractors from the same window.
@@ -7,7 +8,8 @@ context is filled with same-window chunks (on-topic hard negatives). Chunks that
 clause id (e.g. continuation pieces of a gold clause) are excluded so they cannot accidentally answer.
 Unanswerable items still need a human check: a neighbouring clause may answer the question in other words.
 """
-from azqanun.common.tax_code import CONTEXT_SIZE, NO_ANSWER, mentions_clause
+from azqanun.common.clause_operations import mentions_clause
+from azqanun.common.task_prompt import CONTEXT_SIZE, NO_ANSWER
 
 UNANSWERABLE_FRACTION = 0.15
 
@@ -27,12 +29,11 @@ def make_items(questions, windows, chunks, split, rng, unanswerable_fraction=UNA
     for i, q in enumerate(questions):
         window = windows[q["window_id"]]
         if i in unans_idx:
-            pool = [c for c in window["chunk_ids"] if c not in q["gold_chunks"]
-                    and not any(mentions_clause(b, chunks[c]["text"]) for b in q["cited"])]
+            pool = [c for c in window["chunk_ids"] if c not in q["gold_chunks"] and not _mentions_any(q, chunks[c])]
             ctx_ids = rng.sample(pool, min(len(pool), CONTEXT_SIZE))
             if len(ctx_ids) < CONTEXT_SIZE:
                 n_fallback += 1
-                other = [c for c in split_chunk_ids if c not in window["chunk_ids"]]
+                other = [c for c in split_chunk_ids if c not in window["chunk_ids"] and not _mentions_any(q, chunks[c])]
                 ctx_ids += rng.sample(other, CONTEXT_SIZE - len(ctx_ids))
             gold = {"answerable": False, "cited": [], "reference_answer": NO_ANSWER, "key_facts": [], "label": None}
             qtype = "unanswerable"
@@ -62,3 +63,15 @@ def make_items(questions, windows, chunks, split, rng, unanswerable_fraction=UNA
             "meta": meta,
         })
     return items, n_fallback, n_nocite
+
+
+def _mentions_any(question: dict, chunk: dict) -> bool:
+    """The chunk mentions one of the question's cited clauses, so it could answer it."""
+    return any(mentions_clause(b, chunk["text"]) for b in question["cited"])
+
+
+def hidden_chunks(question: dict, chunks: dict) -> frozenset[str]:
+    """Chunk ids a system searching the whole Code must not see for this question to stay unanswerable:
+    its gold chunks and every chunk that mentions a cited clause (the same rule as the unanswerable contexts above)."""
+    mentioning = {cid for cid, c in chunks.items() if _mentions_any(question, c)}
+    return frozenset(question["gold_chunks"]) | mentioning

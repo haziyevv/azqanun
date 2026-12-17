@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from azqanun.common.llm import async_client, is_local, strip_thinking
+from azqanun.common.llm_client import async_client, is_local, strip_thinking
 
 
 class BadReply(Exception):
@@ -39,7 +39,7 @@ class Settings:
     max_tokens: int = 8192
     concurrency: int = 16
     attempts: int = 3
-    timeout: float = 600
+    timeout: float = 600            # seconds for one call, the client's own network retries included
 
 
 def parse_json(reply: str):
@@ -106,9 +106,12 @@ class Runner:
                 reason = "no attempt made"
                 for _ in range(self.s.attempts):
                     try:
-                        r = await client.chat.completions.create(
+                        r = await asyncio.wait_for(client.chat.completions.create(
                             model=self.s.model, messages=req.messages,
-                            temperature=self.s.temperature, max_tokens=self.s.max_tokens)
+                            temperature=self.s.temperature, max_tokens=self.s.max_tokens), self.s.timeout)
+                    except asyncio.TimeoutError:
+                        reason = f"no reply within {self.s.timeout:g}s (--timeout)"
+                        break
                     except Exception as e:  # the client already retried network errors
                         reason = f"{type(e).__name__}: {e}"
                         break
@@ -119,7 +122,7 @@ class Runner:
                     try:
                         results[req.name] = req.check(reply)
                     except BadReply as e:
-                        reason = str(e)
+                        reason = f"rule: {e}"
                         self._append(self.rejected_path, {"name": req.name, "reason": reason, "reply": reply})
                         continue
                     self.cache[self.key(req)] = reply
@@ -128,9 +131,11 @@ class Runner:
                     break
                 if req.name not in results:
                     failures[req.name] = reason
+                    if not reason.startswith("rule: "):   # rule breaks are already logged with their reply
+                        self._append(self.rejected_path, {"name": req.name, "reason": reason, "reply": None})
             finished[0] += 1
             n = finished[0]
-            if n == 1 or n % 10 == 0 or n == len(requests):
+            if len(requests) <= 30 or n % 10 == 0 or n == len(requests):
                 print(f"  {self.step}: {n}/{len(requests)} ({time.time() - started:.0f}s)", flush=True)
 
         await asyncio.gather(*(one(r) for r in requests))

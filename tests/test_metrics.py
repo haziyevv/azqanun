@@ -37,6 +37,8 @@ def test_language_leak():
     assert language_leak("Bu gəlir vergiyə cəlb edilir.") is False
     assert language_leak("Bu gelir için vergi gerekir.") is True
     assert language_leak("The answer is yes and the tax applies here.") is True
+    assert language_leak("Bu məbləğ İÇİN ödənilir.") is True        # Turkish word in capitals
+    assert language_leak("IS") is True                              # English in capitals still caught
 
 
 def test_score_item_oracle_and_refusal():

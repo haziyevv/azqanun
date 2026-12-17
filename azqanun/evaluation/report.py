@@ -49,9 +49,11 @@ def fmt(v):
     return "—" if v is None else f"{100 * v:.1f}"
 
 
-def summary_md(name, metrics):
+def summary_md(name, metrics, notes=()):
+    """notes: lines shown under the title (e.g. that a run is diagnostic, or how the context was retrieved)."""
     h, d = metrics["headline"], metrics["details"]
-    lines = [f"## {name}", "", f"{d['overall']['n']} items. All scores are percentages; higher is better.", "",
+    lines = [f"## {name}", ""] + [x for note in notes for x in (note, "")]
+    lines += [f"{d['overall']['n']} items. All scores are percentages; higher is better.", "",
              "| Metric | Score | n | What it measures |", "|---|---:|---:|---|"]
     n_answerable = d["overall"]["n"] - d.get("unanswerable", {}).get("n", 0)
     for key, label, split, metric, _, desc in HEADLINE:

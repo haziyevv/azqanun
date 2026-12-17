@@ -6,7 +6,8 @@ Output rows: qid, window_id, type, question (options appended as "A) ..."), gold
 """
 from azqanun.common.language import language_leak
 from azqanun.syndata.runner import BadReply, Request, Runner, clean_id, parse_json
-from azqanun.common.tax_code import CONTEXT_SIZE, PROVISION_IN_TEXT
+from azqanun.common.clause_operations import PROVISION_IN_TEXT
+from azqanun.common.task_prompt import CONTEXT_SIZE
 from azqanun.syndata.prompts import template, with_header
 
 TYPES = ("open_ended", "yes_no", "multiple_choice")

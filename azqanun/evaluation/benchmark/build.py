@@ -1,7 +1,7 @@
 """Build AzLegal-Bench: hand-checked eval questions (data/eval/questions.jsonl) -> azlegal_bench.jsonl.
 
 Run azqanun.common.check_questions before building. See common/questions.py (question format) and
-common/items.py (contexts, unanswerable items).
+common/context_builder.py (contexts, unanswerable items).
 
 Usage: python -m azqanun.evaluation.benchmark.build [data/clean] [data/eval]
 """
@@ -10,7 +10,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from azqanun.common.items import make_items
+from azqanun.common.context_builder import make_items
 from azqanun.common.io import load_jsonl, write_jsonl
 
 SEED = 13

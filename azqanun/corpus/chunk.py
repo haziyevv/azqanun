@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from azqanun.common.io import load_jsonl, write_jsonl
-from azqanun.common.tax_code import continuation_marker
+from azqanun.common.clause_operations import continuation_marker
 
 MAX_CHARS = 2000
 WINDOW_SIZE = 12

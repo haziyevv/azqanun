@@ -1,0 +1,9 @@
+# The benchmark: each question with its 5 chunks (gold + same-window distractors).
+name: qwen3-4b_given
+context: given
+model:
+  name: Qwen/Qwen3-4B
+  base_url: http://127.0.0.1:8000/v1
+  temperature: 0.0
+  max_tokens: 768
+  no_think: true

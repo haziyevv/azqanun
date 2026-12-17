@@ -9,7 +9,12 @@ import re
 from azqanun.common.questions import validate_question
 from azqanun.common.language import language_leak
 from azqanun.syndata.runner import BadReply, Request, Runner, parse_json
-from azqanun.common.tax_code import CLAUSE_ID, FACT_RE, YES_NO_AZ, contains_clause
+from azqanun.common.clause_operations import CLAUSE_ID, contains_clause
+from azqanun.common.task_prompt import YES_NO_AZ
+
+# Amounts, rates and deadlines in a conclusion: the key facts of an open-ended answer. The unit may carry
+# a suffix ("50 faizdən", "40.000 manatın", "5 illik"); the fact is kept without it ("50 faiz").
+FACT_RE = re.compile(r"\d+(?:[.,]\d+)*\s*(?:manat|faiz|iş günü|gün|ay|il|misli|avro)")
 from azqanun.syndata.prompts import template, with_header
 
 YES_NO_LABEL = {"bəli": "Yes", "xeyr": "No"}
@@ -61,7 +66,7 @@ def run(data, runner: Runner, questions: list[dict]) -> list[dict]:
     requests = []
     for q in questions:
         gold = [data.chunks[c] for c in q["gold_chunks"]]
-        passages = "\n\n".join(f"[Parça {i}]\n{with_header(c)}" for i, c in enumerate(gold, 1))
+        passages = "\n\n".join(f"[Passage {i}]\n{with_header(c)}" for i, c in enumerate(gold, 1))
         prompt = tpl.render(PASSAGES=passages, QUESTION=q["question"], TYPE=q["type"])
         requests.append(Request(q["qid"], [{"role": "user", "content": prompt}],
                                 make_check(q, "\n".join(c["text"] for c in gold))))

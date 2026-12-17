@@ -26,6 +26,11 @@ python -m azqanun.evaluation.run --model Qwen/Qwen3-4B --no-think
   drop it and raise `--max-tokens` (e.g. 4096); the runner strips `<think>` blocks before scoring.
 - Ollama works too: `--base-url http://localhost:11434/v1 --model qwen3:4b`
 - Quick smoke test: add `--limit 20`.
+- Other context levels (`docs/eval_spec.md`): `--context gold_only` (ceiling) or
+  `--context open --system azqanun.rag.systems:build --system-arg retriever=rerank` (the system retrieves from the
+  whole Code; needs `pip install -e ".[rag]"`, and the embedding and reranker models share the GPU with vLLM, so
+  serve with `--gpu-memory-utilization 0.70`).
+- Or put all settings in a file: `python -m azqanun.evaluation.run --config configs/eval/qwen3-4b_rag_rerank.yaml`.
 
 ## 4. Optional: answer correctness with an LLM judge
 ```bash
@@ -43,7 +48,8 @@ python -m azqanun.evaluation.compare outputs/eval/*/metrics.json > outputs/eval/
 ## Outputs (`outputs/eval/<run>/`)
 - `predictions.jsonl`: raw output, parsed scores and judge verdict per item
 - `summary.md`: the headline table, the important metrics only (all oriented so that higher is better)
-- `metrics.json`: `headline` (same numbers as summary.md), `_run` (settings) and `details` (every metric, overall and per question type)
+- `metrics.json`: `headline` (same numbers as summary.md), `_run` (settings), `retrieval` (open context only) and `details` (every metric, overall and per question type)
+- `config.yaml`: the settings the run used, in `--config` form, to repeat it
 
 ## Metric notes
 - Citation F1 is exact match on clause ids. Lenient citation F1 (`citation_f1_lenient` in `details`) also accepts a parent or child id (150.3 vs 150.3.1).

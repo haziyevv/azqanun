@@ -4,7 +4,7 @@ import random
 import sys
 from collections import Counter
 
-from azqanun.common.items import make_items
+from azqanun.common.context_builder import make_items
 from azqanun.common.task_prompt import SYSTEM_PROMPT, format_user
 
 

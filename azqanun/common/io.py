@@ -8,7 +8,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_jsonl(path) -> list[dict]:
-    return [json.loads(line) for line in open(path, encoding="utf-8")]
+    """One JSON object per line; blank lines are skipped."""
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
 
 
 def write_jsonl(path, rows):

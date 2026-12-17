@@ -1,0 +1,13 @@
+# Retrieval-augmented: the system finds its own 5 chunks in the whole Code (hybrid BM25 + bge-m3, then reranker).
+name: qwen3-4b_rag_rerank
+context: open
+model:
+  name: Qwen/Qwen3-4B
+  base_url: http://127.0.0.1:8000/v1
+  temperature: 0.0
+  max_tokens: 768
+  no_think: true
+system: azqanun.rag.systems:build
+system_args:
+  retriever: rerank        # bm25 | dense | hybrid | rerank
+  depth: 20                # candidates the reranker rescores

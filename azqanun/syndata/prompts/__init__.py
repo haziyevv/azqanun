@@ -5,7 +5,7 @@ from pathlib import Path
 import jinja2
 import yaml
 
-from azqanun.common.tax_code import DOC
+DOC = "Azərbaycan Respublikasının Vergi Məcəlləsi"   # document name shown above each chunk in the prompts
 
 PROMPT_DIR = Path(__file__).resolve().parent
 

@@ -1,4 +1,4 @@
-"""Domain knowledge about the Tax Code, shared by the benchmark, the training data and the metrics.
+"""Operations on clause ids in legal text: does a text contain a clause, mention it, or name a provision.
 
 Structure of the Code: part > chapter > article > clause > subclause. A clause id is the article
 number plus the clause number, e.g. 19.1 (clause 1 of article 19); a subclause id adds one more
@@ -6,16 +6,8 @@ level, e.g. 150.1.4. Clause ids also have hyphenated forms for inserted clauses,
 """
 import re
 
-DOC = "Azərbaycan Respublikasının Vergi Məcəlləsi"   # document name shown in generation prompts
-CONTEXT_SIZE = 5                                       # chunks per item: gold + same-window distractors
-NO_ANSWER = "Verilən maddələrdə bu suala cavab üçün əsas yoxdur."   # the fixed refusal answer
-YES_NO_AZ = {"Yes": "Bəli", "No": "Xeyr"}             # label -> answer word
-
 # A clause or subclause id: 19.1, 101.1-1, 150.1.4 ...
 CLAUSE_ID = r"\d+(?:-\d+)?\.\d+(?:-\d+)?(?:\.\d+(?:-\d+)?)*"
-
-# Amounts, rates and deadlines in a conclusion: the key facts of an open-ended answer.
-FACT_RE = re.compile(r"\d+(?:[.,]\d+)*\s*(?:manat|faiz|iş günü|gün|ay|il|misli|avro)\b")
 
 # A question must not give away the provision: the words for "article" or "clause", or a clause id
 # followed by an ordinal suffix.
@@ -34,6 +26,9 @@ def contains_clause(clause_id: str, text: str) -> bool:
 
 
 def mentions_clause(clause_id: str, text: str) -> bool:
-    """True if the clause id appears anywhere in the text, also as a cross-reference ("see 19.1").
+    """True if the clause id appears anywhere in the text, also as a cross-reference: "bax 19.1 bəndinə",
+    "16.1.8-ci maddəsinə" (the Code's usual form), "19.3," or "(20.1)". Not inside a longer id: 19.1 is not
+    mentioned by 119.1, 19.1.2, 19.10 or 19.1-1.
     Used to keep every chunk that refers to a cited clause out of an unanswerable item."""
-    return re.search(rf"(?<![\d.]){re.escape(clause_id)}\.?\s", text) is not None or continuation_marker(clause_id) in text
+    found = re.search(rf"(?<![\d.]){re.escape(clause_id)}(?!\d|\.\d|-\d)", text) is not None
+    return found or continuation_marker(clause_id) in text

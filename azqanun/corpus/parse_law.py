@@ -1,6 +1,9 @@
-"""Parse the Azerbaijani Tax Code (Vergi Məcəlləsi) .docx from e-qanun.az into one JSON record per article.
+"""Parse an Azerbaijani law .docx from e-qanun.az into one JSON record per article (part, chapter, title, text).
 
-Usage: python -m azqanun.corpus.parse_vergi [data/raw/vergi_mecellesi.docx] [data/clean/vergi_articles.jsonl]
+Written for the Tax Code (Vergi Məcəlləsi), the only law so far; the article/chapter/part patterns follow
+e-qanun.az layout. The "code" field is still fixed to "vergi".
+
+Usage: python -m azqanun.corpus.parse_law [data/raw/vergi_mecellesi.docx] [data/clean/vergi_articles.jsonl]
 """
 import re
 import sys

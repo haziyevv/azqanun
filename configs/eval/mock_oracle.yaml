@@ -1,0 +1,3 @@
+# Pipeline check without a model: the oracle answers with gold and must score 100 everywhere.
+name: mock_oracle
+mock: oracle

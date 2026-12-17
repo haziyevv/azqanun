@@ -1,0 +1,9 @@
+# Ceiling: the model sees only the gold chunks (answerable items only, n=98). Diagnostic, not a benchmark score.
+name: qwen3-4b_gold_only
+context: gold_only
+model:
+  name: Qwen/Qwen3-4B
+  base_url: http://127.0.0.1:8000/v1
+  temperature: 0.0
+  max_tokens: 768
+  no_think: true

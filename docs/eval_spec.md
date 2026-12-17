@@ -55,6 +55,43 @@ the 9 eval windows (115 items); w034 and w040 stay eval-only without questions.
 Metrics 1, 2, 3, 6 are also GRPO rewards; 5 is not, so it guards against reward hacking.
 Results are broken down by question type. With 115 items the 95% CI on a proportion is about ±9 points (wider per question type).
 
+## Context levels
+The same items can be run with different contexts (`run.py --context`); the gaps between levels say where errors come from.
+
+| Level | The system sees | Measures | Gap to the level above |
+|---|---|---|---|
+| `gold_only` | only the gold chunks, answerable items only (98) | reading and answering ceiling | — |
+| `given` (default, the benchmark) | gold + same-window distractors, 5 chunks ("oracle retrieval") | finding the answer among on-topic noise | cost of distractors |
+| `open` | the question only; the system retrieves from the whole Code (`--system`, e.g. `azqanun.rag.systems:build`) | the real system | cost of retrieval, roughly |
+
+`gold_only` is a diagnostic, not a benchmark score: it breaks the 5-chunk rule on purpose, and citation F1 is
+nearly free there (the model can only cite what it sees). Its meaningful numbers are answer correctness
+(judge, key facts, labels). `given` is not a strict upper bound for `open`: retrieved distractors can be harder,
+or several retrieved chunks can be relevant.
+
+### Open context
+- **System.** `--context open` needs `--system package.module:factory`. The factory receives the chat model
+  (`ChatSystem`) and the `--system-arg key=value` pairs, and returns an object with
+  `async answer(question, context=None, hidden) -> Answer` (`common/chat_system.py`). `run.py` loads it with
+  importlib, so `evaluation` never imports `rag`. `azqanun.rag.systems:build` takes `retriever`
+  (bm25 | dense | hybrid | rerank, default rerank) and `depth` (reranker candidates, default 20).
+- **Unanswerable items stay unanswerable.** The system can search the whole Code, so for each of the 17 unanswerable
+  items its gold chunks and every chunk that mentions a cited clause (`clause_operations.mentions_clause`, also
+  `16.1.8-ci` forms) are passed as `hidden`; a system must never return them. `metrics.json` counts violations
+  in `retrieval.hidden_leaks` (expected 0).
+- **Scoring.** The gold answer, citations and key facts are unchanged. Fake citations are checked against the
+  chunks the system reports in `Answer.context`, not the benchmark's 5 chunks.
+- **Retrieval diagnostics.** Each prediction row has `context_ids`, `gold_retrieved` (answerable items) and
+  `hidden_leak`; `metrics.json` has `retrieval.gold_retrieved` (share of answerable items with a gold chunk among the
+  retrieved ones). A low score with high `gold_retrieved` points at the model, not the retriever.
+- **Other question wordings.** `--questions data/eval/questions_layperson.jsonl` swaps in the question text by qid.
+
+### Run config
+`--config configs/eval/<name>.yaml` holds every setting of a run (keys in `evaluation/config.py`). Values from
+the file become the defaults of the flags, so a flag on the command line still wins. Bad keys and inconsistent
+combinations (open without a system) are rejected. Every run writes the settings it used to
+`outputs/eval/<run>/config.yaml`.
+
 ## Evaluation protocol
 
 The Tax Code itself is public, so nobody can be stopped from training on it. Only the eval

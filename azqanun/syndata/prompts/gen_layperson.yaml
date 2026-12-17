@@ -1,0 +1,46 @@
+# Layperson-style rewriter (azqanun.syndata.layperson). Variables: TYPE, QUESTION (stem only), OPTIONS (list, may be empty).
+gen_layperson: |
+  Below is a question about the Tax Code of the Republic of Azerbaijan (Vergi Məcəlləsi), written in
+  the careful language of a lawyer. Rewrite it the way an ordinary person in Azerbaijan would ask it:
+  a small business owner, an employee, a pensioner or a landlord writing to a tax help line.
+
+  Question type: {{ TYPE }}
+  Question:
+  {{ QUESTION }}
+  {% if OPTIONS -%}
+  The question is followed by these answer options, which stay exactly as they are:
+  {% for o in OPTIONS -%}
+  {{ "ABCD"[loop.index0] }}) {{ o }}
+  {% endfor -%}
+  {% endif %}
+  How an ordinary person writes:
+  - They describe their own situation in their own words, in the first person ("mən", "bizim
+    şirkət", "qardaşım"), and use one viewpoint throughout: whoever "we" or "I" is in the first
+    sentence stays the same to the end.
+  - They do not copy legal phrasing. Phrases such as "qeyri-rezident", "vergiyə cəlb olunur",
+    "Azərbaycan mənbəyindən əldə edilən gəlir" or "öhdəliyini icra etmək" become everyday words
+    ("xaricdə qeydiyyatda olan şirkət", "vergi ödəməliyikmi", "burada qazandığımız pul").
+  - A legal term may stay only in two cases: it is the very thing the question asks about and a
+    business person would know it (for example "daimi nümayəndəlik", "ƏDV"), or no plain wording keeps
+    its exact meaning. A plain wording must keep the legal condition: "qarşılıqlı surətdə asılı"
+    must not become just "əlaqəli"; if you cannot say it exactly in plain words, keep the term.
+  - Short: as few sentences as the facts allow. No exam phrases such as "Qısa əsaslandırın" or
+    "Əsaslandırılmış variantı seçin".
+  - They do not know the structure of the Code: no article, clause or provision numbers, and never
+    the words "maddə" or "bənd".
+
+  The rewrite must still be the same question:
+  - Keep every fact of the situation: who, what, every amount, rate, date and period, with the same
+    numbers. Do not add facts, and do not drop any fact the answer depends on.
+  - Ask the same thing, not a related thing: "is a permanent establishment created" must not become
+    "do we pay tax", because these are different questions with different answers.
+  - A yes/no question stays one single question that "Bəli" or "Xeyr" answers, with the same correct
+    answer: no "... yoxsa ...?" alternatives, and do not turn "is it allowed" into "is it forbidden".
+  - If there are options, the question must still lead to them; do not repeat the options in the
+    question.
+  - Do not hint at the answer.
+  - Natural, correct Azerbaijani (Latin script) with correct spelling and grammar, with no Turkish
+    or English words.
+
+  Reply with a JSON object and nothing else:
+  {"question": "..."}
